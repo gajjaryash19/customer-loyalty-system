@@ -1,0 +1,7 @@
+.env
+exports/*.csv
+!exports/.gitkeep
+*.log
+.DS_Store
+Thumbs.db
+vendor/
