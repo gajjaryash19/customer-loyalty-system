@@ -1,11 +1,13 @@
-
 <?php
 
+require_once "includes/auth.php";
 require_once "config/database.php";
 
 $message = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+    verify_csrf_token();
 
     $name = trim($_POST["name"] ?? "");
     $email = trim($_POST["email"] ?? "");
@@ -14,18 +16,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($name === "" || $email === "" || $password === "") {
 
         $message = "All fields are required.";
+    } elseif (strlen($name) > 100) {
 
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $message = "Name is too long.";
+    } elseif (
+        strlen($email) > 150 ||
+        !filter_var($email, FILTER_VALIDATE_EMAIL)
+    ) {
 
         $message = "Enter a valid email address.";
-
     } elseif (strlen($password) < 8) {
 
         $message = "Password must contain at least 8 characters.";
-
     } else {
 
-        // Securely hash the password.
         $hashedPassword = password_hash(
             $password,
             PASSWORD_DEFAULT
@@ -46,7 +50,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             ]);
 
             $message = "Registration successful! You can now log in.";
-
         } catch (PDOException $e) {
 
             if ($e->getCode() === "23000") {
@@ -62,9 +65,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 <!DOCTYPE html>
 <html>
+
 <head>
     <title>Customer Registration</title>
 </head>
+
 <body>
 
     <h2>Customer Registration</h2>
@@ -72,6 +77,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <p><?php echo htmlspecialchars($message); ?></p>
 
     <form method="POST" action="">
+
+        <input
+            type="hidden"
+            name="csrf_token"
+            value="<?php echo htmlspecialchars(csrf_token()); ?>">
 
         <label>Name:</label><br>
         <input type="text" name="name" maxlength="100" required>
@@ -89,5 +99,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     </form>
 
+    <p>
+        Already registered?
+        <a href="login.php">Login here</a>
+    </p>
+
 </body>
+
 </html>

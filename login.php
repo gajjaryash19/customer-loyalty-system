@@ -1,12 +1,26 @@
 <?php
 
-session_start();
-
+require_once "includes/auth.php";
 require_once "config/database.php";
 
 $message = "";
 
+// Redirect users who are already logged in.
+if (!empty($_SESSION["user_id"])) {
+
+    if ($_SESSION["user_role"] === "admin") {
+        header("Location: admin/dashboard.php");
+    } else {
+        header("Location: customer/dashboard.php");
+    }
+
+    exit;
+}
+
+
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+    verify_csrf_token();
 
     $email = trim($_POST["email"] ?? "");
     $password = $_POST["password"] ?? "";
@@ -22,6 +36,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 LIMIT 1";
 
         $stmt = $pdo->prepare($sql);
+
         $stmt->execute([
             ":email" => $email
         ]);
@@ -30,7 +45,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         if ($user && password_verify($password, $user["password"])) {
 
-            // Regenerate session ID after successful login.
+            // Prevent session fixation.
             session_regenerate_id(true);
 
             // Store authenticated user information.
@@ -39,7 +54,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_SESSION["user_email"] = $user["email"];
             $_SESSION["user_role"] = $user["role"];
 
-            // Redirect according to user role.
+            // Replace the pre-login CSRF token.
+            unset($_SESSION["csrf_token"]);
+
             if ($user["role"] === "admin") {
 
                 header("Location: admin/dashboard.php");
@@ -72,6 +89,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <p><?php echo htmlspecialchars($message); ?></p>
 
     <form method="POST" action="">
+
+        <input
+            type="hidden"
+            name="csrf_token"
+            value="<?php echo htmlspecialchars(csrf_token()); ?>">
 
         <label>Email:</label><br>
         <input type="email" name="email" required>
