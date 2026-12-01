@@ -32,6 +32,14 @@ require_role("admin");
             name="csrf_token"
             value="<?php echo htmlspecialchars(csrf_token()); ?>">
 
+        <p>
+            <a href="products.php">Manage Products</a>
+        </p>
+
+        <p>
+            <a href="generate-codes.php">Generate Product Codes</a>
+        </p>
+
         <button type="submit">Logout</button>
 
     </form>
