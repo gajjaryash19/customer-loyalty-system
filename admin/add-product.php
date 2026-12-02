@@ -55,63 +55,45 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 ?>
 
-<!DOCTYPE html>
-<html>
+<?php ui_head("Add Product"); ?>
+<?php ui_nav("admin", "products"); ?>
 
-<head>
-    <title>Add Product</title>
-</head>
+<div class="page-head">
+    <div>
+        <h2>Add New Product</h2>
+        <p class="page-sub">Create a new loyalty-eligible product.</p>
+    </div>
+    <a href="products.php" class="btn btn-outline">&larr; Back to Products</a>
+</div>
 
-<body>
-
-    <h2>Add New Product</h2>
-
-    <p><?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?></p>
+<div class="card form-card">
+    <?php if ($message !== ""): ?>
+        <div class="alert alert-warn"><?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?></div>
+    <?php endif; ?>
 
     <form method="POST" action="">
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
 
-        <input
-            type="hidden"
-            name="csrf_token"
-            value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
+        <div class="field">
+            <label for="name">Product Name</label>
+            <input type="text" id="name" name="name" maxlength="150" value="<?php echo htmlspecialchars($name, ENT_QUOTES, "UTF-8"); ?>" required autofocus>
+        </div>
 
-        <label>Product Name:</label><br>
+        <div class="field">
+            <label for="description">Description</label>
+            <textarea id="description" name="description" rows="3"><?php echo htmlspecialchars($description, ENT_QUOTES, "UTF-8"); ?></textarea>
+        </div>
 
-        <input
-            type="text"
-            name="name"
-            maxlength="150"
-            value="<?php echo htmlspecialchars($name, ENT_QUOTES, "UTF-8"); ?>"
-            required>
+        <div class="field">
+            <label for="points_per_box">Points Per Box</label>
+            <input type="number" id="points_per_box" name="points_per_box" min="1" step="1" value="<?php echo htmlspecialchars((string)$points, ENT_QUOTES, "UTF-8"); ?>" required>
+        </div>
 
-        <br><br>
-
-        <label>Description:</label><br>
-
-        <textarea name="description"><?php echo htmlspecialchars($description, ENT_QUOTES, "UTF-8"); ?></textarea>
-
-        <br><br>
-
-        <label>Points Per Box:</label><br>
-
-        <input
-            type="number"
-            name="points_per_box"
-            min="1"
-            step="1"
-            value="<?php echo htmlspecialchars((string)$points, ENT_QUOTES, "UTF-8"); ?>"
-            required>
-
-        <br><br>
-
-        <button type="submit">Add Product</button>
-
+        <div class="actions">
+            <button type="submit" class="btn btn-primary">Add Product</button>
+            <a href="products.php" class="btn btn-outline">Cancel</a>
+        </div>
     </form>
+</div>
 
-    <br>
-
-    <a href="products.php">Back to Products</a>
-
-</body>
-
-</html>
+<?php ui_footer(); ?>

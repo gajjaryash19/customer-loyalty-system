@@ -63,47 +63,47 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 ?>
 
-<!DOCTYPE html>
-<html>
+<?php ui_head("Customer Registration"); ?>
 
-<head>
-    <title>Customer Registration</title>
-</head>
+<div class="auth-shell">
+    <div class="auth-card">
+        <div class="brand" style="margin-bottom: 1.25rem;">
+            <span class="brand-dot"></span>
+            <span>Loyalty System</span>
+        </div>
+        <h2>Create Account</h2>
+        <p class="page-sub" style="margin-bottom: 1.25rem;">Register as a customer to earn and redeem points.</p>
 
-<body>
+        <?php if ($message !== ""): ?>
+            <div class="alert alert-warn"><?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?></div>
+        <?php endif; ?>
 
-    <h2>Customer Registration</h2>
+        <form method="POST" action="">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
 
-    <p><?php echo htmlspecialchars($message); ?></p>
+            <div class="field">
+                <label for="name">Name</label>
+                <input type="text" id="name" name="name" maxlength="100" required autofocus>
+            </div>
 
-    <form method="POST" action="">
+            <div class="field">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" maxlength="150" required>
+            </div>
 
-        <input
-            type="hidden"
-            name="csrf_token"
-            value="<?php echo htmlspecialchars(csrf_token()); ?>">
+            <div class="field">
+                <label for="password">Password (min 8 chars)</label>
+                <input type="password" id="password" name="password" minlength="8" required>
+            </div>
 
-        <label>Name:</label><br>
-        <input type="text" name="name" maxlength="100" required>
-        <br><br>
+            <button type="submit" class="btn btn-primary btn-block">Register</button>
+        </form>
 
-        <label>Email:</label><br>
-        <input type="email" name="email" maxlength="150" required>
-        <br><br>
-
-        <label>Password:</label><br>
-        <input type="password" name="password" minlength="8" required>
-        <br><br>
-
-        <button type="submit">Register</button>
-
-    </form>
-
-    <p>
-        Already registered?
-        <a href="login.php">Login here</a>
-    </p>
+        <div class="auth-foot">
+            Already registered? <a href="login.php">Login here</a>
+        </div>
+    </div>
+</div>
 
 </body>
-
 </html>

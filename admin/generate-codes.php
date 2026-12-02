@@ -276,118 +276,65 @@ $createdBatchId = filter_input(
 
 ?>
 
-<!DOCTYPE html>
-<html>
+<?php ui_head("Generate Product Codes"); ?>
+<?php ui_nav("admin", "codes"); ?>
 
-<head>
-    <title>Generate Product Codes</title>
-</head>
+<div class="page-head">
+    <div>
+        <h2>Generate Product Codes</h2>
+        <p class="page-sub">Welcome, <?php echo htmlspecialchars($_SESSION["user_name"], ENT_QUOTES, "UTF-8"); ?></p>
+    </div>
+</div>
 
-<body>
-
-    <h2>Generate Product Codes</h2>
-
-    <p>
-        Welcome,
-        <?php echo htmlspecialchars(
-            $_SESSION["user_name"],
-            ENT_QUOTES,
-            "UTF-8"
-        ); ?>
-    </p>
-
-    <p>
-        <?php echo htmlspecialchars(
-            $message,
-            ENT_QUOTES,
-            "UTF-8"
-        ); ?>
-    </p>
+<div class="card form-card">
+    <?php if ($message !== ""): ?>
+        <div class="alert <?php echo ($createdBatchId && $createdBatchId > 0) ? "alert-success" : "alert-warn"; ?>">
+            <?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?>
+        </div>
+    <?php endif; ?>
 
     <?php if ($createdBatchId && $createdBatchId > 0): ?>
-
-        <h3>Code batch generated successfully.</h3>
-
-        <p>
-            Batch ID:
-            <?php echo (int)$createdBatchId; ?>
-        </p>
-
-        <p>
-            <a href="download-codes.php?batch_id=<?php echo (int)$createdBatchId; ?>">
-                Download CSV
+        <div class="card" style="background: var(--emerald-soft); border-color: #b7dccb; margin-bottom: 1.5rem;">
+            <span class="stat-label" style="color: var(--emerald);">Batch Ready</span>
+            <p style="margin: 0 0 0.85rem;">
+                Batch ID: <code>#<?php echo (int)$createdBatchId; ?></code> generated successfully.
+            </p>
+            <a href="download-codes.php?batch_id=<?php echo (int)$createdBatchId; ?>" class="btn btn-primary">
+                Download CSV Export
             </a>
-        </p>
-
+        </div>
     <?php endif; ?>
-
 
     <?php if (count($products) > 0): ?>
-
         <form method="POST" action="">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
 
-            <input
-                type="hidden"
-                name="csrf_token"
-                value="<?php echo htmlspecialchars(
-                            csrf_token(),
-                            ENT_QUOTES,
-                            "UTF-8"
-                        ); ?>">
+            <div class="field">
+                <label for="product_id">Select Product</label>
+                <select id="product_id" name="product_id" required>
+                    <option value="">-- Select Product --</option>
+                    <?php foreach ($products as $product): ?>
+                        <option value="<?php echo (int)$product["id"]; ?>">
+                            <?php echo htmlspecialchars($product["name"], ENT_QUOTES, "UTF-8"); ?>
+                            (<?php echo (int)$product["points_per_box"]; ?> points)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
 
-            <label>Select Product:</label><br>
+            <div class="field">
+                <label for="quantity">Number of Codes (1–<?php echo $maxQuantity; ?>)</label>
+                <input type="number" id="quantity" name="quantity" min="1" max="<?php echo $maxQuantity; ?>" step="1" required>
+            </div>
 
-            <select name="product_id" required>
-
-                <option value="">-- Select Product --</option>
-
-                <?php foreach ($products as $product): ?>
-
-                    <option value="<?php echo (int)$product["id"]; ?>">
-
-                        <?php echo htmlspecialchars(
-                            $product["name"],
-                            ENT_QUOTES,
-                            "UTF-8"
-                        ); ?>
-
-                        (<?php echo (int)$product["points_per_box"]; ?> points)
-
-                    </option>
-
-                <?php endforeach; ?>
-
-            </select>
-
-            <br><br>
-
-            <label>Number of Codes:</label><br>
-
-            <input
-                type="number"
-                name="quantity"
-                min="1"
-                max="<?php echo $maxQuantity; ?>"
-                step="1"
-                required>
-
-            <br><br>
-
-            <button type="submit">Generate Codes</button>
-
+            <div class="actions">
+                <button type="submit" class="btn btn-primary">Generate Codes</button>
+                <a href="dashboard.php" class="btn btn-outline">Back to Dashboard</a>
+            </div>
         </form>
-
     <?php else: ?>
-
-        <p>No active products are available.</p>
-
+        <p class="muted">No active products are available. <a href="add-product.php">Add a product first</a>.</p>
     <?php endif; ?>
+</div>
 
-
-    <br>
-
-    <a href="dashboard.php">Back to Dashboard</a>
-
-</body>
-
-</html>
+<?php ui_footer(); ?>

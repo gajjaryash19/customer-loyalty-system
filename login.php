@@ -75,43 +75,42 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 ?>
 
-<!DOCTYPE html>
-<html>
+<?php ui_head("Login"); ?>
 
-<head>
-    <title>Login</title>
-</head>
+<div class="auth-shell">
+    <div class="auth-card">
+        <div class="brand" style="margin-bottom: 1.25rem;">
+            <span class="brand-dot"></span>
+            <span>Loyalty System</span>
+        </div>
+        <h2>Sign In</h2>
+        <p class="page-sub" style="margin-bottom: 1.25rem;">Access your admin or customer account.</p>
 
-<body>
+        <?php if ($message !== ""): ?>
+            <div class="alert alert-error"><?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?></div>
+        <?php endif; ?>
 
-    <h2>Login</h2>
+        <form method="POST" action="">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
 
-    <p><?php echo htmlspecialchars($message); ?></p>
+            <div class="field">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" required autofocus>
+            </div>
 
-    <form method="POST" action="">
+            <div class="field">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" required>
+            </div>
 
-        <input
-            type="hidden"
-            name="csrf_token"
-            value="<?php echo htmlspecialchars(csrf_token()); ?>">
+            <button type="submit" class="btn btn-primary btn-block">Login</button>
+        </form>
 
-        <label>Email:</label><br>
-        <input type="email" name="email" required>
-        <br><br>
-
-        <label>Password:</label><br>
-        <input type="password" name="password" required>
-        <br><br>
-
-        <button type="submit">Login</button>
-
-    </form>
-
-    <p>
-        Don't have an account?
-        <a href="register.php">Register here</a>
-    </p>
+        <div class="auth-foot">
+            Don't have an account? <a href="register.php">Register here</a>
+        </div>
+    </div>
+</div>
 
 </body>
-
 </html>

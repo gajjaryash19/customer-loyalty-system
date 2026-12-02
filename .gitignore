@@ -1,7 +1,32 @@
+
+# Environment files and credentials
 .env
-exports/*.csv
-!exports/.gitkeep
+.env.*
+!.env.example
+
+# Private generated exports
+/private_exports/
+/exports/
+**/private_exports/
+**/exports/
+**/batch_*.csv
+
+# Uploaded or temporary files
+/uploads/
+**/uploads/
 *.log
+*.tmp
+*.temp
+
+# Temporary setup and debugging scripts
+/test_connection.php
+/create_admin.php
+
+# Operating system files
 .DS_Store
 Thumbs.db
-vendor/
+desktop.ini
+
+# Editor configuration
+.vscode/
+.idea/
