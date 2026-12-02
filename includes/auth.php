@@ -60,7 +60,7 @@ function require_login()
 
 
 // Require a particular role.
-function require_role($role)
+function require_role(string $role)
 {
 
     require_login();
