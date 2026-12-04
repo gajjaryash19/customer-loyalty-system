@@ -268,6 +268,27 @@ $productQuery = $pdo->query(
 
 $products = $productQuery->fetchAll();
 
+// Fetch generated batch ledger for visibility and direct CSV downloads.
+$batchesQuery = $pdo->query(
+    "SELECT
+        cb.id,
+        cb.points_per_code,
+        cb.quantity_generated,
+        cb.created_at,
+        p.name AS product_name,
+        u.name AS admin_name,
+        COUNT(CASE WHEN pc.status = 'redeemed' THEN 1 END) AS redeemed_count
+     FROM code_batches cb
+     INNER JOIN products p ON cb.product_id = p.id
+     INNER JOIN users u ON cb.created_by = u.id
+     LEFT JOIN product_codes pc ON pc.batch_id = cb.id
+     GROUP BY cb.id, cb.points_per_code, cb.quantity_generated, cb.created_at, p.name, u.name
+     ORDER BY cb.id DESC
+     LIMIT 20"
+);
+
+$batches = $batchesQuery->fetchAll();
+
 $createdBatchId = filter_input(
     INPUT_GET,
     "created",
@@ -281,59 +302,163 @@ $createdBatchId = filter_input(
 
 <div class="page-head">
     <div>
+        <div class="page-kicker">Distribution</div>
         <h2>Generate Product Codes</h2>
-        <p class="page-sub">Welcome, <?php echo htmlspecialchars($_SESSION["user_name"], ENT_QUOTES, "UTF-8"); ?></p>
+        <p class="page-sub">Generate batches of unique 32-hex codes and export private CSV files.</p>
+    </div>
+    <div class="page-actions">
+        <a href="dashboard.php" class="btn btn-outline">Dashboard</a>
     </div>
 </div>
 
-<div class="card form-card">
-    <?php if ($message !== ""): ?>
-        <div class="alert <?php echo ($createdBatchId && $createdBatchId > 0) ? "alert-success" : "alert-warn"; ?>">
-            <?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?>
+<?php if ($createdBatchId && $createdBatchId > 0): ?>
+    <div class="issue-banner">
+        <div>
+            <span class="stat-label" style="color: var(--emerald); margin-bottom: 0.25rem;">Batch Generated</span>
+            <div class="issue-banner-code">Batch #<?php echo (int)$createdBatchId; ?> Ready</div>
+            <p class="muted" style="font-size: 0.82rem; margin-top: 0.25rem;">Download the private CSV file to retrieve original product codes.</p>
         </div>
-    <?php endif; ?>
+        <a href="download-codes.php?batch_id=<?php echo (int)$createdBatchId; ?>" class="btn btn-emerald">
+            Download CSV Export &darr;
+        </a>
+    </div>
+<?php endif; ?>
 
-    <?php if ($createdBatchId && $createdBatchId > 0): ?>
-        <div class="card" style="background: var(--emerald-soft); border-color: #b7dccb; margin-bottom: 1.5rem;">
-            <span class="stat-label" style="color: var(--emerald);">Batch Ready</span>
-            <p style="margin: 0 0 0.85rem;">
-                Batch ID: <code>#<?php echo (int)$createdBatchId; ?></code> generated successfully.
-            </p>
-            <a href="download-codes.php?batch_id=<?php echo (int)$createdBatchId; ?>" class="btn btn-primary">
-                Download CSV Export
-            </a>
+<div class="split-layout" style="margin-bottom: 1.35rem;">
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <h3 class="card-title">New Batch</h3>
+                <p class="muted" style="font-size: 0.82rem; margin-top: 0.15rem;">1 to <?php echo number_format($maxQuantity); ?> codes per batch</p>
+            </div>
+            <span class="badge badge-muted mono">SHA-256</span>
         </div>
-    <?php endif; ?>
 
-    <?php if (count($products) > 0): ?>
-        <form method="POST" action="">
-            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
+        <?php if ($message !== ""): ?>
+            <div class="alert alert-error" role="alert">
+                <?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?>
+            </div>
+        <?php endif; ?>
 
-            <div class="field">
-                <label for="product_id">Select Product</label>
-                <select id="product_id" name="product_id" required>
-                    <option value="">-- Select Product --</option>
-                    <?php foreach ($products as $product): ?>
-                        <option value="<?php echo (int)$product["id"]; ?>">
-                            <?php echo htmlspecialchars($product["name"], ENT_QUOTES, "UTF-8"); ?>
-                            (<?php echo (int)$product["points_per_box"]; ?> points)
-                        </option>
+        <?php if (count($products) > 0): ?>
+            <form method="POST" action="">
+                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
+
+                <div class="field">
+                    <label for="product_id">Select Product</label>
+                    <select id="product_id" name="product_id" required>
+                        <option value="">-- Select Product --</option>
+                        <?php foreach ($products as $product): ?>
+                            <option value="<?php echo (int)$product["id"]; ?>" data-points="<?php echo (int)$product["points_per_box"]; ?>">
+                                <?php echo htmlspecialchars($product["name"], ENT_QUOTES, "UTF-8"); ?>
+                                (<?php echo number_format((int)$product["points_per_box"]); ?> pts)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="quantity">
+                        <span>Number of Codes</span>
+                        <span class="field-hint">Max <?php echo number_format($maxQuantity); ?></span>
+                    </label>
+                    <input type="number" id="quantity" name="quantity" min="1" max="<?php echo $maxQuantity; ?>" step="1" placeholder="Enter quantity" required>
+                    <div class="chip-row">
+                        <button type="button" class="chip" data-qty-preset="10">10</button>
+                        <button type="button" class="chip" data-qty-preset="50">50</button>
+                        <button type="button" class="chip" data-qty-preset="100">100</button>
+                        <button type="button" class="chip" data-qty-preset="500">500</button>
+                        <button type="button" class="chip" data-qty-preset="1000">1,000</button>
+                        <button type="button" class="chip" data-qty-preset="5000">5,000</button>
+                    </div>
+                </div>
+
+                <div class="alert">
+                    <span class="mono" style="font-size: 0.78rem;" id="batch-preview-summary">
+                        Select a product and quantity to preview batch total
+                    </span>
+                </div>
+
+                <div class="actions">
+                    <button type="submit" class="btn btn-primary">Generate Codes</button>
+                    <a href="products.php" class="btn btn-outline">Products</a>
+                </div>
+            </form>
+        <?php else: ?>
+            <div class="empty-state">
+                <p>No active products are available.</p>
+                <a href="add-product.php" class="btn btn-primary btn-sm mt-2">Add Product First</a>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <div class="card card-subtle">
+        <h3 class="card-title" style="margin-bottom: 0.5rem;">Private Export Storage</h3>
+        <p class="muted" style="font-size: 0.85rem; line-height: 1.55; margin-bottom: 1.1rem;">
+            Each code uses 128-bit cryptographic randomness (32 hex chars). Only SHA-256 hashes are stored in the database; original codes reside in private CSV files outside public <code>htdocs</code>.
+        </p>
+        <div class="actions">
+            <span class="badge badge-muted">Batches: <?php echo count($batches); ?></span>
+            <span class="badge badge-muted">Limit: <?php echo number_format($maxQuantity); ?> / batch</span>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head">
+        <div>
+            <h3 class="card-title">Batch History</h3>
+            <p class="muted" style="font-size: 0.82rem; margin-top: 0.15rem;">Generated batches and CSV downloads</p>
+        </div>
+        <span class="badge badge-muted">Latest <?php echo count($batches); ?></span>
+    </div>
+
+    <?php if (count($batches) > 0): ?>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Batch</th>
+                        <th>Product</th>
+                        <th>Points / Code</th>
+                        <th>Generated</th>
+                        <th>Redeemed</th>
+                        <th>Created By</th>
+                        <th>Created At</th>
+                        <th>CSV</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($batches as $batch): ?>
+                        <?php
+                        $csvExists = is_file(PRIVATE_EXPORT_DIR . DIRECTORY_SEPARATOR . "batch_" . (int)$batch["id"] . ".csv");
+                        ?>
+                        <tr>
+                            <td><code>#<?php echo (int)$batch["id"]; ?></code></td>
+                            <td><strong><?php echo htmlspecialchars($batch["product_name"], ENT_QUOTES, "UTF-8"); ?></strong></td>
+                            <td><span class="badge badge-amber mono"><?php echo number_format((int)$batch["points_per_code"]); ?> pts</span></td>
+                            <td class="mono"><?php echo number_format((int)$batch["quantity_generated"]); ?></td>
+                            <td class="mono">
+                                <?php echo number_format((int)$batch["redeemed_count"]); ?> / <?php echo number_format((int)$batch["quantity_generated"]); ?>
+                            </td>
+                            <td class="muted"><?php echo htmlspecialchars($batch["admin_name"], ENT_QUOTES, "UTF-8"); ?></td>
+                            <td class="mono muted" style="font-size: 0.78rem;"><?php echo htmlspecialchars($batch["created_at"], ENT_QUOTES, "UTF-8"); ?></td>
+                            <td>
+                                <?php if ($csvExists): ?>
+                                    <a href="download-codes.php?batch_id=<?php echo (int)$batch["id"]; ?>" class="btn btn-outline btn-sm">Download</a>
+                                <?php else: ?>
+                                    <span class="badge badge-muted">Unavailable</span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
                     <?php endforeach; ?>
-                </select>
-            </div>
-
-            <div class="field">
-                <label for="quantity">Number of Codes (1–<?php echo $maxQuantity; ?>)</label>
-                <input type="number" id="quantity" name="quantity" min="1" max="<?php echo $maxQuantity; ?>" step="1" required>
-            </div>
-
-            <div class="actions">
-                <button type="submit" class="btn btn-primary">Generate Codes</button>
-                <a href="dashboard.php" class="btn btn-outline">Back to Dashboard</a>
-            </div>
-        </form>
+                </tbody>
+            </table>
+        </div>
     <?php else: ?>
-        <p class="muted">No active products are available. <a href="add-product.php">Add a product first</a>.</p>
+        <div class="empty-state">
+            <p>No batches have been generated yet.</p>
+        </div>
     <?php endif; ?>
 </div>
 

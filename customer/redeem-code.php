@@ -1,4 +1,3 @@
-
 <?php
 
 require_once "../includes/auth.php";
@@ -206,6 +205,8 @@ if (isset($_SESSION["redemption_flash"])) {
 
 
 // Calculate the customer's current points balance.
+$userId = (int)$_SESSION["user_id"];
+
 $balanceQuery = $pdo->prepare(
     "SELECT COALESCE(SUM(points_change), 0) AS balance
      FROM point_transactions
@@ -213,54 +214,132 @@ $balanceQuery = $pdo->prepare(
 );
 
 $balanceQuery->execute([
-    ":user_id" => (int)$_SESSION["user_id"]
+    ":user_id" => $userId
 ]);
 
 $balance = (int)$balanceQuery->fetch()["balance"];
 
+// Recent redeemed codes for sidebar context.
+$recentCodesStmt = $pdo->prepare(
+    "SELECT
+        pt.points_change,
+        pc.redeemed_at,
+        p.name AS product_name,
+        cb.id AS batch_id
+     FROM point_transactions pt
+     INNER JOIN product_codes pc ON pt.product_code_id = pc.id
+     INNER JOIN code_batches cb ON pc.batch_id = cb.id
+     INNER JOIN products p ON cb.product_id = p.id
+     WHERE pt.user_id = :user_id
+     ORDER BY pt.id DESC
+     LIMIT 5"
+);
+$recentCodesStmt->execute([":user_id" => $userId]);
+$recentCodes = $recentCodesStmt->fetchAll();
+
 ?>
 
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Redeem Product Code</title>
-</head>
-<body>
-
 <?php ui_head("Redeem Product Code"); ?>
-<?php ui_nav("customer", "redeem"); ?>
+<?php ui_nav("customer", "redeem", ["balance" => $balance]); ?>
 
 <div class="page-head">
     <div>
+        <div class="page-kicker">Earn Points</div>
         <h2>Redeem Product Code</h2>
-        <p class="page-sub">Welcome, <?php echo htmlspecialchars($_SESSION["user_name"], ENT_QUOTES, "UTF-8"); ?></p>
+        <p class="page-sub">Enter the 32-character hexadecimal code printed inside your product box.</p>
     </div>
     <div class="stat-card" style="padding: 0.75rem 1.15rem;">
-        <span class="stat-label" style="margin-bottom: 0.15rem;">Points Balance</span>
-        <span class="stat-value accent" style="font-size: 1.25rem;"><?php echo $balance; ?> pts</span>
+        <span class="stat-label" style="margin-bottom: 0.2rem;">Current Balance</span>
+        <span class="stat-value accent" style="font-size: 1.35rem;"><?php echo number_format($balance); ?> pts</span>
     </div>
 </div>
 
-<div class="card form-card">
-    <?php if ($message !== ""): ?>
-        <div class="alert <?php echo stripos($message, "success") !== false || stripos($message, "earned") !== false ? "alert-success" : "alert-warn"; ?>">
-            <?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?>
-        </div>
-    <?php endif; ?>
-
-    <form method="POST" action="">
-        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
-
-        <div class="field">
-            <label for="product_code">Product Code</label>
-            <input type="text" id="product_code" name="product_code" maxlength="32" required autocomplete="off" placeholder="e.g. LOY-XXXXXXXX" autofocus>
+<div class="split-layout">
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <h3 class="card-title">Code Entry</h3>
+                <p class="muted" style="font-size: 0.82rem; margin-top: 0.15rem;">Each valid product code can be redeemed once.</p>
+            </div>
+            <span class="badge badge-muted mono" id="hex-counter">0 / 32</span>
         </div>
 
-        <div class="actions">
-            <button type="submit" class="btn btn-primary">Redeem Code</button>
-            <a href="dashboard.php" class="btn btn-outline">Back to Dashboard</a>
+        <?php if ($message !== ""): ?>
+            <div class="alert <?php echo $messageType === "success" ? "alert-success" : "alert-error"; ?>" role="alert">
+                <?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?>
+            </div>
+        <?php endif; ?>
+
+        <form method="POST" action="">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
+
+            <div class="field">
+                <label for="product_code">
+                    <span>Product Code</span>
+                    <span class="field-hint">32 hex characters</span>
+                </label>
+                <div class="input-wrap">
+                    <input
+                        type="text"
+                        id="product_code"
+                        name="product_code"
+                        class="input-mono has-suffix"
+                        maxlength="32"
+                        required
+                        autocomplete="off"
+                        spellcheck="false"
+                        placeholder="Paste 32-character code"
+                        data-hex-input="hex-counter"
+                        autofocus
+                    >
+                    <button type="button" class="input-action-btn" data-paste-target="product_code">Paste</button>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button type="submit" class="btn btn-primary">Redeem Code</button>
+                <a href="rewards.php" class="btn btn-outline">View Rewards</a>
+                <a href="dashboard.php" class="btn btn-outline">Dashboard</a>
+            </div>
+        </form>
+    </div>
+
+    <div>
+        <div class="card card-subtle" style="margin-bottom: 1.15rem;">
+            <h3 class="card-title" style="margin-bottom: 0.5rem;">Verification</h3>
+            <p class="muted" style="font-size: 0.85rem; line-height: 1.55;">
+                Codes are normalized, hashed with SHA-256, and verified against unused batch records inside an atomic database transaction.
+            </p>
         </div>
-    </form>
+
+        <div class="card">
+            <div class="card-head">
+                <h3 class="card-title">Recent Code Credits</h3>
+                <span class="badge badge-muted"><?php echo count($recentCodes); ?></span>
+            </div>
+
+            <?php if (count($recentCodes) > 0): ?>
+                <div class="timeline">
+                    <?php foreach ($recentCodes as $entry): ?>
+                        <div class="timeline-item">
+                            <div class="timeline-left">
+                                <span class="timeline-dot earn" aria-hidden="true">+</span>
+                                <div style="min-width: 0;">
+                                    <div class="timeline-title"><?php echo htmlspecialchars($entry["product_name"], ENT_QUOTES, "UTF-8"); ?></div>
+                                    <div class="timeline-date">
+                                        Batch #<?php echo (int)$entry["batch_id"]; ?> &middot; <?php echo htmlspecialchars($entry["redeemed_at"] ?? "", ENT_QUOTES, "UTF-8"); ?>
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="timeline-pts earn">+<?php echo number_format((int)$entry["points_change"]); ?> pts</span>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php else: ?>
+                <p class="muted" style="font-size: 0.85rem;">No product codes redeemed yet.</p>
+            <?php endif; ?>
+        </div>
+    </div>
 </div>
 
 <?php ui_footer(); ?>

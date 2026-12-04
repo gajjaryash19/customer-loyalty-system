@@ -85,40 +85,58 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 <div class="page-head">
     <div>
+        <div class="page-kicker">Products &middot; #<?php echo (int)$product["id"]; ?></div>
         <h2>Edit Product</h2>
-        <p class="page-sub">Update product details and point value.</p>
+        <p class="page-sub">Update product details and points-per-box for upcoming batches.</p>
     </div>
-    <a href="products.php" class="btn btn-outline">&larr; Back to Products</a>
+    <div class="page-actions">
+        <a href="products.php" class="btn btn-outline">&larr; Back to Products</a>
+    </div>
 </div>
 
-<div class="card form-card">
-    <?php if ($message !== ""): ?>
-        <div class="alert alert-warn"><?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?></div>
-    <?php endif; ?>
+<div class="split-layout">
+    <div class="card">
+        <?php if ($message !== ""): ?>
+            <div class="alert alert-error" role="alert"><?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?></div>
+        <?php endif; ?>
 
-    <form method="POST" action="">
-        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
+        <form method="POST" action="">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
 
-        <div class="field">
-            <label for="name">Product Name</label>
-            <input type="text" id="name" name="name" maxlength="150" value="<?php echo htmlspecialchars($product["name"], ENT_QUOTES, "UTF-8"); ?>" required>
-        </div>
+            <div class="field">
+                <label for="name">Product Name</label>
+                <input type="text" id="name" name="name" maxlength="150" value="<?php echo htmlspecialchars($product["name"], ENT_QUOTES, "UTF-8"); ?>" required>
+            </div>
 
-        <div class="field">
-            <label for="description">Description</label>
-            <textarea id="description" name="description" rows="3"><?php echo htmlspecialchars($product["description"] ?? "", ENT_QUOTES, "UTF-8"); ?></textarea>
-        </div>
+            <div class="field">
+                <label for="description">Description</label>
+                <textarea id="description" name="description" rows="3"><?php echo htmlspecialchars($product["description"] ?? "", ENT_QUOTES, "UTF-8"); ?></textarea>
+            </div>
 
-        <div class="field">
-            <label for="points_per_box">Points Per Box</label>
-            <input type="number" id="points_per_box" name="points_per_box" min="1" step="1" value="<?php echo htmlspecialchars((string)$product["points_per_box"], ENT_QUOTES, "UTF-8"); ?>" required>
-        </div>
+            <div class="field">
+                <label for="points_per_box">Points Per Box</label>
+                <input type="number" id="points_per_box" name="points_per_box" min="1" step="1" value="<?php echo htmlspecialchars((string)$product["points_per_box"], ENT_QUOTES, "UTF-8"); ?>" required>
+            </div>
 
+            <div class="actions">
+                <button type="submit" class="btn btn-primary">Update Product</button>
+                <a href="products.php" class="btn btn-outline">Cancel</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="card card-subtle">
+        <h3 class="card-title" style="margin-bottom: 0.5rem;">Historical Integrity</h3>
+        <p class="muted" style="font-size: 0.85rem; line-height: 1.55; margin-bottom: 1rem;">
+            Updating points per box applies only to future batches generated after this update. Previously generated codes preserve their original batch point snapshot.
+        </p>
         <div class="actions">
-            <button type="submit" class="btn btn-primary">Update Product</button>
-            <a href="products.php" class="btn btn-outline">Cancel</a>
+            <span class="badge badge-muted">ID #<?php echo (int)$product["id"]; ?></span>
+            <span class="badge <?php echo $product["status"] === "active" ? "badge-green" : "badge-muted"; ?>">
+                <?php echo htmlspecialchars($product["status"], ENT_QUOTES, "UTF-8"); ?>
+            </span>
         </div>
-    </form>
+    </div>
 </div>
 
 <?php ui_footer(); ?>

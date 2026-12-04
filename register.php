@@ -4,6 +4,9 @@ require_once "includes/auth.php";
 require_once "config/database.php";
 
 $message = "";
+$isSuccess = false;
+$nameValue = "";
+$emailValue = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
@@ -12,6 +15,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $name = trim($_POST["name"] ?? "");
     $email = trim($_POST["email"] ?? "");
     $password = $_POST["password"] ?? "";
+
+    $nameValue = $name;
+    $emailValue = $email;
 
     if ($name === "" || $email === "" || $password === "") {
 
@@ -50,6 +56,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             ]);
 
             $message = "Registration successful! You can now log in.";
+            $isSuccess = true;
+            $nameValue = "";
+            $emailValue = "";
         } catch (PDOException $e) {
 
             if ($e->getCode() === "23000") {
@@ -65,17 +74,26 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 <?php ui_head("Customer Registration"); ?>
 
-<div class="auth-shell">
+<main class="auth-shell">
     <div class="auth-card">
-        <div class="brand" style="margin-bottom: 1.25rem;">
-            <span class="brand-dot"></span>
-            <span>Loyalty System</span>
+        <div class="auth-header">
+            <div class="auth-brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+                        <path d="M9 12l2 2 4-4"></path>
+                    </svg>
+                </span>
+                <span>Loyalty System</span>
+            </div>
+            <h2>Create account</h2>
+            <p class="auth-sub">Register as a customer to earn points and claim rewards.</p>
         </div>
-        <h2>Create Account</h2>
-        <p class="page-sub" style="margin-bottom: 1.25rem;">Register as a customer to earn and redeem points.</p>
 
         <?php if ($message !== ""): ?>
-            <div class="alert alert-warn"><?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?></div>
+            <div class="alert <?php echo $isSuccess ? "alert-success" : "alert-error"; ?>" role="alert">
+                <?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?>
+            </div>
         <?php endif; ?>
 
         <form method="POST" action="">
@@ -83,27 +101,44 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             <div class="field">
                 <label for="name">Name</label>
-                <input type="text" id="name" name="name" maxlength="100" required autofocus>
+                <input type="text" id="name" name="name" maxlength="100" value="<?php echo htmlspecialchars($nameValue, ENT_QUOTES, "UTF-8"); ?>" placeholder="Full name" required autofocus autocomplete="name">
             </div>
 
             <div class="field">
                 <label for="email">Email</label>
-                <input type="email" id="email" name="email" maxlength="150" required>
+                <input type="email" id="email" name="email" maxlength="150" value="<?php echo htmlspecialchars($emailValue, ENT_QUOTES, "UTF-8"); ?>" placeholder="name@example.com" required autocomplete="email">
             </div>
 
             <div class="field">
-                <label for="password">Password (min 8 chars)</label>
-                <input type="password" id="password" name="password" minlength="8" required>
+                <label for="password">
+                    <span>Password</span>
+                    <span class="field-hint">Min. 8 chars</span>
+                </label>
+                <div class="input-wrap">
+                    <input type="password" id="password" name="password" class="has-suffix" minlength="8" placeholder="Create password" required autocomplete="new-password" data-pw-strength="pw-meter">
+                    <button type="button" class="input-action-btn" data-toggle-pw="password" aria-pressed="false">Show</button>
+                </div>
+                <div class="pw-strength" id="pw-meter">
+                    <div class="pw-bars">
+                        <span class="pw-bar"></span>
+                        <span class="pw-bar"></span>
+                        <span class="pw-bar"></span>
+                        <span class="pw-bar"></span>
+                    </div>
+                    <span class="pw-label">Minimum 8 characters</span>
+                </div>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block">Register</button>
+            <button type="submit" class="btn btn-primary btn-block" style="margin-top: 0.35rem;">Create account</button>
         </form>
 
         <div class="auth-foot">
-            Already registered? <a href="login.php">Login here</a>
+            Already have an account? <a href="login.php">Sign in</a>
         </div>
     </div>
-</div>
+
+    <p class="auth-meta-note">Customer Loyalty System &middot; Member Registration</p>
+</main>
 
 </body>
 </html>

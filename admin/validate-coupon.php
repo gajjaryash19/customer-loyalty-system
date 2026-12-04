@@ -168,6 +168,22 @@ if ($searchCode !== "") {
     $couponDetails = $detailsQuery->fetch();
 }
 
+// Fetch recent coupons for quick checkout queue access.
+$recentCoupons = $pdo->query(
+    "SELECT
+        rr.coupon_code,
+        rr.discount_amount,
+        rr.status,
+        rr.created_at,
+        u.name AS customer_name,
+        r.name AS reward_name
+     FROM reward_redemptions rr
+     INNER JOIN users u ON rr.user_id = u.id
+     INNER JOIN rewards r ON rr.reward_id = r.id
+     ORDER BY rr.id DESC
+     LIMIT 10"
+)->fetchAll();
+
 ?>
 
 <?php ui_head("Coupon Validation"); ?>
@@ -175,66 +191,140 @@ if ($searchCode !== "") {
 
 <div class="page-head">
     <div>
-        <h2>Coupon Validation</h2>
-        <p class="page-sub">Welcome, <?php echo htmlspecialchars($_SESSION["user_name"], ENT_QUOTES, "UTF-8"); ?></p>
+        <div class="page-kicker">Checkout</div>
+        <h2>Validate Coupon</h2>
+        <p class="page-sub">Search for a customer coupon code and mark issued vouchers as redeemed.</p>
+    </div>
+    <div class="page-actions">
+        <a href="dashboard.php" class="btn btn-outline">Dashboard</a>
     </div>
 </div>
 
-<div class="card form-card">
-    <h3 class="card-title">Search Coupon</h3>
-    <form method="GET" action="">
-        <div class="field">
-            <label for="coupon_code">Coupon Code</label>
-            <div class="actions">
-                <input type="text" id="coupon_code" name="coupon_code" value="<?php echo htmlspecialchars($searchCode, ENT_QUOTES, "UTF-8"); ?>" placeholder="e.g. CPN-XXXXXXXX" style="flex: 1;" required autofocus>
-                <button type="submit" class="btn btn-primary">Search</button>
+<div class="split-layout">
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <h3 class="card-title">Coupon Lookup</h3>
+                <p class="muted" style="font-size: 0.82rem; margin-top: 0.15rem;">Enter or paste a 32-character coupon code</p>
             </div>
+            <span class="badge badge-muted mono" id="coupon-hex-counter">0 / 32</span>
         </div>
-    </form>
 
-    <?php if ($message !== ""): ?>
-        <div class="alert alert-success mt-2"><?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?></div>
-    <?php endif; ?>
-
-    <?php if ($searchCode !== "" && !$couponDetails): ?>
-        <div class="alert alert-error mt-2">Coupon not found.</div>
-    <?php endif; ?>
-
-    <?php if ($couponDetails): ?>
-        <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-                <code style="font-size: 1.05rem; font-weight: 700;"><?php echo htmlspecialchars($couponDetails["coupon_code"], ENT_QUOTES, "UTF-8"); ?></code>
-                <span class="badge <?php echo $couponDetails["status"] === "issued" ? "badge-green" : "badge-muted"; ?>">
-                    <?php echo htmlspecialchars($couponDetails["status"], ENT_QUOTES, "UTF-8"); ?>
-                </span>
+        <form method="GET" action="">
+            <div class="field">
+                <label for="coupon_code">Coupon Code</label>
+                <div class="actions" style="flex-wrap: nowrap;">
+                    <div class="input-wrap" style="flex: 1;">
+                        <input
+                            type="text"
+                            id="coupon_code"
+                            name="coupon_code"
+                            class="input-mono has-suffix"
+                            value="<?php echo htmlspecialchars($searchCode, ENT_QUOTES, "UTF-8"); ?>"
+                            placeholder="Paste 32-character coupon code"
+                            data-hex-input="coupon-hex-counter"
+                            data-shortcut-search
+                            required
+                            autofocus
+                        >
+                        <button type="button" class="input-action-btn" data-paste-target="coupon_code">Paste</button>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Search</button>
+                </div>
             </div>
+        </form>
 
-            <div class="table-wrap">
-                <table>
-                    <tbody>
-                        <tr><th style="width: 170px;">Customer Name</th><td><?php echo htmlspecialchars($couponDetails["customer_name"], ENT_QUOTES, "UTF-8"); ?></td></tr>
-                        <tr><th>Customer Email</th><td><?php echo htmlspecialchars($couponDetails["customer_email"], ENT_QUOTES, "UTF-8"); ?></td></tr>
-                        <tr><th>Reward</th><td><strong><?php echo htmlspecialchars($couponDetails["reward_name"], ENT_QUOTES, "UTF-8"); ?></strong></td></tr>
-                        <tr><th>Discount Amount</th><td>INR <?php echo htmlspecialchars($couponDetails["discount_amount"], ENT_QUOTES, "UTF-8"); ?></td></tr>
-                        <tr><th>Points Spent</th><td><?php echo (int)$couponDetails["points_spent"]; ?> pts</td></tr>
-                        <tr><th>Creation Date</th><td><?php echo htmlspecialchars($couponDetails["created_at"], ENT_QUOTES, "UTF-8"); ?></td></tr>
-                        <tr><th>Redemption Date</th><td><?php echo htmlspecialchars($couponDetails["redeemed_at"] ?? "Not redeemed", ENT_QUOTES, "UTF-8"); ?></td></tr>
-                    </tbody>
-                </table>
+        <?php if ($message !== ""): ?>
+            <div class="alert <?php echo $messageType === "error" ? "alert-error" : "alert-success"; ?> mt-2" role="alert">
+                <?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?>
             </div>
+        <?php endif; ?>
 
-            <?php if ($couponDetails["status"] === "issued"): ?>
-                <form method="POST" action="" class="mt-2">
-                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
-                    <input type="hidden" name="redemption_id" value="<?php echo (int)$couponDetails["id"]; ?>">
-                    <input type="hidden" name="search_code" value="<?php echo htmlspecialchars($searchCode, ENT_QUOTES, "UTF-8"); ?>">
-                    <button type="submit" class="btn btn-primary">Validate and Redeem Coupon</button>
-                </form>
-            <?php else: ?>
-                <div class="alert alert-warn mt-2" style="margin-bottom: 0;">This coupon has already been redeemed.</div>
-            <?php endif; ?>
+        <?php if ($searchCode !== "" && !$couponDetails): ?>
+            <div class="alert alert-error mt-2" role="alert">Coupon not found.</div>
+        <?php endif; ?>
+
+        <?php if ($couponDetails): ?>
+            <?php $isIssued = $couponDetails["status"] === "issued"; ?>
+            <div style="margin-top: 1.35rem; padding-top: 1.25rem; border-top: 1px solid var(--border);">
+                <div class="card-head" style="margin-bottom: 0.9rem;">
+                    <div>
+                        <span class="stat-label" style="margin-bottom: 0.15rem;">Discount Value</span>
+                        <span class="stat-value" style="font-size: 1.5rem;">INR <?php echo htmlspecialchars($couponDetails["discount_amount"], ENT_QUOTES, "UTF-8"); ?></span>
+                    </div>
+                    <span class="badge <?php echo $isIssued ? "badge-green" : "badge-muted"; ?>">
+                        <span class="badge-dot" aria-hidden="true"></span>
+                        <?php echo htmlspecialchars($couponDetails["status"], ENT_QUOTES, "UTF-8"); ?>
+                    </span>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <tbody>
+                            <tr><th style="width: 165px;">Coupon Code</th><td><code><?php echo htmlspecialchars($couponDetails["coupon_code"], ENT_QUOTES, "UTF-8"); ?></code></td></tr>
+                            <tr><th>Customer Name</th><td><strong><?php echo htmlspecialchars($couponDetails["customer_name"], ENT_QUOTES, "UTF-8"); ?></strong></td></tr>
+                            <tr><th>Customer Email</th><td class="muted"><?php echo htmlspecialchars($couponDetails["customer_email"], ENT_QUOTES, "UTF-8"); ?></td></tr>
+                            <tr><th>Reward</th><td><strong><?php echo htmlspecialchars($couponDetails["reward_name"], ENT_QUOTES, "UTF-8"); ?></strong></td></tr>
+                            <tr><th>Points Spent</th><td class="mono"><?php echo number_format((int)$couponDetails["points_spent"]); ?> pts</td></tr>
+                            <tr><th>Created At</th><td class="mono"><?php echo htmlspecialchars($couponDetails["created_at"], ENT_QUOTES, "UTF-8"); ?></td></tr>
+                            <tr><th>Redeemed At</th><td class="mono"><?php echo htmlspecialchars($couponDetails["redeemed_at"] ?? "Not redeemed", ENT_QUOTES, "UTF-8"); ?></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <?php if ($isIssued): ?>
+                    <form method="POST" action="" class="mt-2">
+                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
+                        <input type="hidden" name="redemption_id" value="<?php echo (int)$couponDetails["id"]; ?>">
+                        <input type="hidden" name="search_code" value="<?php echo htmlspecialchars($searchCode, ENT_QUOTES, "UTF-8"); ?>">
+                        <button type="submit" class="btn btn-emerald btn-block">Validate and Redeem Coupon</button>
+                    </form>
+                <?php else: ?>
+                    <div class="alert alert-warn mt-2" style="margin-bottom: 0;">This coupon has already been redeemed.</div>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <h3 class="card-title">Recent Coupons</h3>
+                <p class="muted" style="font-size: 0.82rem; margin-top: 0.15rem;">Select a coupon to inspect</p>
+            </div>
+            <span class="badge badge-muted"><?php echo count($recentCoupons); ?></span>
         </div>
-    <?php endif; ?>
+
+        <?php if (count($recentCoupons) > 0): ?>
+            <div class="timeline">
+                <?php foreach ($recentCoupons as $cp): ?>
+                    <?php $isIssued = $cp["status"] === "issued"; ?>
+                    <div class="timeline-item">
+                        <div class="timeline-left">
+                            <span class="timeline-dot <?php echo $isIssued ? "earn" : "spend"; ?>">
+                                <?php echo $isIssued ? "&#10003;" : "&bull;"; ?>
+                            </span>
+                            <div style="min-width: 0;">
+                                <div class="timeline-title">
+                                    <?php echo htmlspecialchars($cp["customer_name"], ENT_QUOTES, "UTF-8"); ?>
+                                    &middot; INR <?php echo htmlspecialchars($cp["discount_amount"], ENT_QUOTES, "UTF-8"); ?>
+                                </div>
+                                <div class="timeline-date">
+                                    <?php echo htmlspecialchars($cp["reward_name"], ENT_QUOTES, "UTF-8"); ?>
+                                    &middot; <?php echo htmlspecialchars($cp["status"], ENT_QUOTES, "UTF-8"); ?>
+                                </div>
+                            </div>
+                        </div>
+                        <a href="validate-coupon.php?coupon_code=<?php echo urlencode($cp["coupon_code"]); ?>" class="btn btn-outline btn-sm">Inspect</a>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <div class="empty-state">
+                <p>No coupons have been issued yet.</p>
+            </div>
+        <?php endif; ?>
+    </div>
 </div>
 
 <?php ui_footer(); ?>

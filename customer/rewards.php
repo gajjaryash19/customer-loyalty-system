@@ -77,7 +77,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $reward = $rewardQuery->fetch();
 
             if (!$reward) {
-                throw new RuntimeException(
+                throw new RewardRedemptionException(
                     "This reward does not exist or is currently inactive."
                 );
             }
@@ -103,7 +103,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $discountAmount = $reward["discount_amount"];
 
             if ($pointsRequired <= 0 || (float)$discountAmount <= 0) {
-                throw new RuntimeException(
+                throw new RewardRedemptionException(
                     "The reward details are invalid."
                 );
             }
@@ -111,7 +111,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             // 4. Check whether the customer has enough points.
             if ($balance < $pointsRequired) {
-                throw new RuntimeException(
+                throw new RewardRedemptionException(
                     "You do not have enough points to redeem this reward."
                 );
             }
@@ -290,114 +290,207 @@ $redemptions = $historyQuery->fetchAll();
 
 ?>
 
-<?php ui_head("Rewards"); ?>
-<?php ui_nav("customer", "rewards"); ?>
+<?php ui_head("Rewards Catalog"); ?>
+<?php ui_nav("customer", "rewards", ["balance" => $balance]); ?>
 
 <div class="page-head">
     <div>
+        <div class="page-kicker">Rewards &amp; Vouchers</div>
         <h2>Rewards Catalog</h2>
-        <p class="page-sub">Welcome, <?php echo htmlspecialchars($_SESSION["user_name"], ENT_QUOTES, "UTF-8"); ?></p>
+        <p class="page-sub">Redeem earned points for fixed INR checkout discount coupons.</p>
     </div>
     <div class="stat-card" style="padding: 0.75rem 1.15rem;">
-        <span class="stat-label" style="margin-bottom: 0.15rem;">Points Balance</span>
-        <span class="stat-value accent" style="font-size: 1.25rem;"><?php echo $balance; ?> pts</span>
+        <span class="stat-label" style="margin-bottom: 0.2rem;">Available Points</span>
+        <span class="stat-value accent" style="font-size: 1.35rem;"><?php echo number_format($balance); ?> pts</span>
     </div>
 </div>
 
 <?php if ($message !== ""): ?>
-    <div class="alert <?php echo ($messageType ?? "") === "error" ? "alert-error" : "alert-success"; ?>">
+    <div class="alert <?php echo ($messageType ?? "") === "error" ? "alert-error" : "alert-success"; ?>" role="alert">
         <?php echo htmlspecialchars($message, ENT_QUOTES, "UTF-8"); ?>
     </div>
 <?php endif; ?>
 
 <?php if ($successCoupon !== ""): ?>
-    <div class="card" style="border-left: 4px solid var(--emerald); margin-bottom: 1.5rem;">
-        <span class="stat-label">Your New Coupon Code</span>
-        <div style="font-size: 1.4rem; font-weight: 700; letter-spacing: 0.05em; color: var(--emerald);">
-            <?php echo htmlspecialchars($successCoupon, ENT_QUOTES, "UTF-8"); ?>
+    <div class="issue-banner">
+        <div>
+            <span class="stat-label" style="color: var(--emerald); margin-bottom: 0.25rem;">Issued Coupon Code</span>
+            <div class="issue-banner-code"><?php echo htmlspecialchars($successCoupon, ENT_QUOTES, "UTF-8"); ?></div>
+            <p class="muted" style="font-size: 0.82rem; margin-top: 0.25rem;">Present this code to an administrator at checkout.</p>
         </div>
-        <p class="muted mt-1" style="margin-bottom: 0;">Keep this coupon code for use at the retailer.</p>
+        <button type="button" class="btn btn-emerald" data-copy="<?php echo htmlspecialchars($successCoupon, ENT_QUOTES, "UTF-8"); ?>">
+            <span data-copy-label>Copy Code</span>
+        </button>
     </div>
 <?php endif; ?>
 
-<h3 class="card-title">Available Rewards</h3>
-<?php if (count($rewards) > 0): ?>
-    <div class="grid-3" style="margin-bottom: 2rem;">
-        <?php foreach ($rewards as $reward): ?>
-            <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; margin-top: 0;">
-                <div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
-                        <span class="badge badge-green"><?php echo (int)$reward["points_required"]; ?> pts</span>
-                        <span class="badge badge-amber">
-                            <?php echo htmlspecialchars($reward["currency_code"], ENT_QUOTES, "UTF-8"); ?>
-                            <?php echo htmlspecialchars($reward["discount_amount"], ENT_QUOTES, "UTF-8"); ?>
-                        </span>
-                    </div>
-                    <h4 style="margin: 0 0 0.45rem; font-size: 1.02rem;">
-                        <?php echo htmlspecialchars($reward["name"], ENT_QUOTES, "UTF-8"); ?>
-                    </h4>
-                    <p class="muted" style="font-size: 0.84rem; margin: 0 0 1.25rem;">
-                        <?php echo htmlspecialchars($reward["description"] ?? "", ENT_QUOTES, "UTF-8"); ?>
-                    </p>
+<section data-filter-scope>
+    <div class="table-toolbar">
+        <div class="section-title" style="margin: 0;">Available Rewards (<?php echo count($rewards); ?>)</div>
+        <?php if (count($rewards) > 0): ?>
+            <div class="actions">
+                <div class="search-box">
+                    <svg class="search-box-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="search" placeholder="Filter rewards..." data-filter-input data-shortcut-search>
+                    <span class="search-kbd">/</span>
                 </div>
-
-                <?php if ($balance >= (int)$reward["points_required"]): ?>
-                    <form method="POST" action="">
-                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
-                        <input type="hidden" name="reward_id" value="<?php echo (int)$reward["id"]; ?>">
-                        <button type="submit" class="btn btn-primary btn-block">Redeem Reward</button>
-                    </form>
-                <?php else: ?>
-                    <button type="button" class="btn btn-outline btn-block" disabled style="opacity: 0.55; cursor: not-allowed;">
-                        Need <?php echo (int)$reward["points_required"] - $balance; ?> more pts
-                    </button>
-                <?php endif; ?>
+                <button type="button" class="chip active" data-filter-chip="all">All</button>
+                <button type="button" class="chip" data-filter-chip="ready">Unlocked</button>
+                <button type="button" class="chip" data-filter-chip="locked">Locked</button>
             </div>
-        <?php endforeach; ?>
+        <?php endif; ?>
     </div>
-<?php else: ?>
-    <div class="card" style="margin-bottom: 2rem;">
-        <p class="muted" style="margin: 0;">No active rewards are currently available.</p>
-    </div>
-<?php endif; ?>
 
-<div class="card">
-    <h3 class="card-title">Your Redemption History</h3>
+    <?php if (count($rewards) > 0): ?>
+        <div class="grid-3" style="margin-bottom: 2rem;">
+            <?php foreach ($rewards as $reward): ?>
+                <?php
+                $reqPts = (int)$reward["points_required"];
+                $canRedeem = $balance >= $reqPts;
+                $pct = $reqPts > 0 ? (int)min(100, round(($balance / $reqPts) * 100)) : 100;
+                $filterText = strtolower($reward["name"] . " " . ($reward["description"] ?? "") . " " . $reward["discount_amount"]);
+                ?>
+                <div
+                    class="card card-interactive reward-card"
+                    data-filter-item
+                    data-filter-status="<?php echo $canRedeem ? "ready" : "locked"; ?>"
+                    data-filter-text="<?php echo htmlspecialchars($filterText, ENT_QUOTES, "UTF-8"); ?>"
+                >
+                    <div>
+                        <div class="reward-value-hero">
+                            <div>
+                                <span class="reward-currency"><?php echo htmlspecialchars($reward["currency_code"], ENT_QUOTES, "UTF-8"); ?></span>
+                                <span class="reward-amount"><?php echo htmlspecialchars($reward["discount_amount"], ENT_QUOTES, "UTF-8"); ?></span>
+                            </div>
+                            <span class="badge <?php echo $canRedeem ? "badge-green" : "badge-amber"; ?>">
+                                <?php echo number_format($reqPts); ?> pts
+                            </span>
+                        </div>
+
+                        <h4 style="margin: 0 0 0.35rem; font-size: 1rem;">
+                            <?php echo htmlspecialchars($reward["name"], ENT_QUOTES, "UTF-8"); ?>
+                        </h4>
+                        <p class="muted" style="font-size: 0.85rem; margin: 0 0 1.15rem;">
+                            <?php echo htmlspecialchars($reward["description"] ?? "Fixed checkout discount voucher.", ENT_QUOTES, "UTF-8"); ?>
+                        </p>
+                    </div>
+
+                    <div>
+                        <?php if ($canRedeem): ?>
+                            <form method="POST" action="">
+                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, "UTF-8"); ?>">
+                                <input type="hidden" name="reward_id" value="<?php echo (int)$reward["id"]; ?>">
+                                <button type="submit" class="btn btn-primary btn-block">Redeem Reward</button>
+                            </form>
+                        <?php else: ?>
+                            <div style="margin-bottom: 0.7rem;">
+                                <div style="display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--muted); margin-bottom: 0.3rem;">
+                                    <span>Progress</span>
+                                    <span class="mono"><?php echo $pct; ?>%</span>
+                                </div>
+                                <div class="stat-bar" style="margin-top: 0;">
+                                    <div class="stat-bar-fill amber" style="width: <?php echo $pct; ?>%;"></div>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-block" disabled>
+                                Need <?php echo number_format($reqPts - $balance); ?> more pts
+                            </button>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+        <div class="card empty-state" data-filter-empty style="display: none; margin-bottom: 2rem;">
+            <p>No rewards match your filter.</p>
+        </div>
+    <?php else: ?>
+        <div class="card empty-state" style="margin-bottom: 2rem;">
+            <p>No active rewards are currently available.</p>
+        </div>
+    <?php endif; ?>
+</section>
+
+<div class="card" data-filter-scope>
+    <div class="table-toolbar">
+        <div>
+            <h3 class="card-title">Redemption History</h3>
+            <p class="muted" style="font-size: 0.82rem; margin-top: 0.15rem;">Issued coupons and checkout validation records</p>
+        </div>
+        <?php if (count($redemptions) > 0): ?>
+            <div class="actions">
+                <div class="search-box">
+                    <svg class="search-box-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="search" placeholder="Search history..." data-filter-input>
+                </div>
+                <button type="button" class="chip active" data-filter-chip="all">All</button>
+                <button type="button" class="chip" data-filter-chip="issued">Issued</button>
+                <button type="button" class="chip" data-filter-chip="redeemed">Redeemed</button>
+            </div>
+        <?php endif; ?>
+    </div>
+
     <?php if (count($redemptions) > 0): ?>
         <div class="table-wrap">
             <table>
                 <thead>
                     <tr>
                         <th>Reward</th>
-                        <th>Points Spent</th>
+                        <th>Points</th>
                         <th>Discount</th>
                         <th>Coupon Code</th>
                         <th>Status</th>
-                        <th>Created At</th>
-                        <th>Redeemed At</th>
+                        <th>Created</th>
+                        <th>Validated</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php foreach ($redemptions as $redemption): ?>
-                        <tr>
+                        <?php
+                        $isUsed = $redemption["status"] === "redeemed" || $redemption["status"] === "used";
+                        $rowText = strtolower($redemption["reward_name"] . " " . $redemption["coupon_code"] . " " . $redemption["status"]);
+                        ?>
+                        <tr
+                            data-filter-item
+                            data-filter-status="<?php echo $isUsed ? "redeemed" : "issued"; ?>"
+                            data-filter-text="<?php echo htmlspecialchars($rowText, ENT_QUOTES, "UTF-8"); ?>"
+                        >
                             <td><strong><?php echo htmlspecialchars($redemption["reward_name"], ENT_QUOTES, "UTF-8"); ?></strong></td>
-                            <td><?php echo (int)$redemption["points_spent"]; ?></td>
-                            <td>INR <?php echo htmlspecialchars($redemption["discount_amount"], ENT_QUOTES, "UTF-8"); ?></td>
-                            <td><code><?php echo htmlspecialchars($redemption["coupon_code"], ENT_QUOTES, "UTF-8"); ?></code></td>
+                            <td class="mono"><?php echo number_format((int)$redemption["points_spent"]); ?> pts</td>
+                            <td class="tabular"><strong>INR <?php echo htmlspecialchars($redemption["discount_amount"], ENT_QUOTES, "UTF-8"); ?></strong></td>
                             <td>
-                                <span class="badge <?php echo $redemption["status"] === "used" ? "badge-muted" : "badge-green"; ?>">
+                                <div class="actions" style="flex-wrap: nowrap;">
+                                    <code><?php echo htmlspecialchars($redemption["coupon_code"], ENT_QUOTES, "UTF-8"); ?></code>
+                                    <button type="button" class="copy-btn" data-copy="<?php echo htmlspecialchars($redemption["coupon_code"], ENT_QUOTES, "UTF-8"); ?>">
+                                        <span data-copy-label>Copy</span>
+                                    </button>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge <?php echo $isUsed ? "badge-muted" : "badge-green"; ?>">
+                                    <span class="badge-dot" aria-hidden="true"></span>
                                     <?php echo htmlspecialchars($redemption["status"], ENT_QUOTES, "UTF-8"); ?>
                                 </span>
                             </td>
-                            <td><?php echo htmlspecialchars($redemption["created_at"], ENT_QUOTES, "UTF-8"); ?></td>
-                            <td><?php echo htmlspecialchars($redemption["redeemed_at"] ?? "Not redeemed", ENT_QUOTES, "UTF-8"); ?></td>
+                            <td class="mono muted" style="font-size: 0.78rem;"><?php echo htmlspecialchars($redemption["created_at"], ENT_QUOTES, "UTF-8"); ?></td>
+                            <td class="mono muted" style="font-size: 0.78rem;"><?php echo htmlspecialchars($redemption["redeemed_at"] ?? "Not redeemed", ENT_QUOTES, "UTF-8"); ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
+        <div class="empty-state" data-filter-empty style="display: none;">
+            <p>No coupons match your filter.</p>
+        </div>
     <?php else: ?>
-        <p class="muted" style="margin: 0;">You have not redeemed any rewards yet.</p>
+        <div class="empty-state">
+            <p>You have not redeemed any rewards yet.</p>
+        </div>
     <?php endif; ?>
 </div>
 
